@@ -247,7 +247,10 @@ input,select,textarea{font-size:max(16px,1em)}
 .freeze .cracks{position:absolute;inset:0;pointer-events:none}
 .freeze .icebar{width:min(260px,70vw);height:12px;border-radius:99px;background:rgba(255,255,255,.5);overflow:hidden}
 .freeze .icebar i{display:block;height:100%;background:#0b3a66;width:0;transition:width .1s}
-/* картинки-завдання */
+/* картинки-завдання: компактний заголовок, щоб усе влізло */
+.question.sm{font-size:clamp(22px,2.6vw,36px)}
+.rvs .pgrid{max-width:min(620px,100%)}.rvs .pgrid .pc{font-size:clamp(18px,min(2.8vw,4vh),40px)}
+.spotw .sp .lbl{top:-24px}
 .pgrid{position:relative;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-width:min(1100px,100%);margin:0 auto;background:var(--paper);border-radius:16px;padding:12px;box-shadow:inset 0 0 0 2px var(--line)}
 .pgrid .pc{font-size:clamp(28px,min(4.4vw,6.6vh),68px);line-height:1.15;text-align:center;border-radius:10px;position:relative;z-index:1}
 .pgrid .pc.hit{background:#fff3b0;box-shadow:0 0 0 3px var(--red);animation:pulse .6s ease-in-out infinite alternate}
@@ -1362,7 +1365,7 @@ const BETS = [[0, '🐢', 'Не ризикую'], [25, '🪙', 'Чверть'], 
 // Сітка картинки-завдання; після відповіді підсвічуємо зайвий значок або ті, що треба було порахувати
 // Два однакові фото; на правому три зміни в трьох чвертях, одна чверть — без змін
 function spotHtml() { return `<div class="spotw" id="spw"><div class="sp"><span class="lbl">Оригінал</span><canvas id="sp1" width="960" height="640"></canvas></div><div class="sp q"><span class="lbl">Знайди відмінності</span><canvas id="sp2" width="960" height="640"></canvas><b class="qa">А</b><b class="qb">Б</b><b class="qc">В</b><b class="qd">Г</b></div></div>`; }
-function spotFit() { const w = $('spw'); if (!w) return; const top = w.getBoundingClientRect().top + scrollY, h = Math.max(200, innerHeight - top - 110); w.style.maxWidth = Math.min(w.parentElement.clientWidth, h * 1.5 * 2 + 12) + 'px'; }
+function spotFit() { const w = $('spw'); if (!w) return; const top = w.getBoundingClientRect().top + scrollY, h = Math.max(220, innerHeight - top - 80); w.style.maxWidth = Math.min(w.parentElement.clientWidth, h * 1.5 * 2 + 12) + 'px'; }
 function spotDraw(v, reveal) {
   const c1 = $('sp1'), c2 = $('sp2'); if (!c1 || !c2) return; spotFit();
   const im = Host.img(v.spot), go = () => {
@@ -2077,7 +2080,7 @@ const Host = {
       $('app').innerHTML = `<div class="fade" style="display:grid;gap:18px">${this.header(this.rtag())}
         <div class="qhead"><span class="kind">${esc(v.kind)}</span><div class="cring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="cbg"/><circle cx="50" cy="50" r="44" class="cfg" id="cfg"/></svg><div class="clock" id="clock">${v.sec}</div></div></div>
         <div class="timebar"><i id="tb"></i></div>
-        <div class="qstage" style="--wc:${THEME_COL[(s.played || [])[roundOf(s.idx)]] || '#c8102e'}"><div class="qtheme">${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[0])} ${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[1])}</div><div class="question">${esc(v.q)}</div>${body}</div>
+        <div class="qstage" style="--wc:${THEME_COL[(s.played || [])[roundOf(s.idx)]] || '#c8102e'}"><div class="qtheme">${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[0])} ${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[1])}</div><div class="question${v.spot || v.grid ? ' sm' : ''}">${esc(v.q)}</div>${body}</div>
         <div class="pwfeed" id="pwfeed"></div>
         <div class="row" style="justify-content:space-between"><div class="answered" id="ans"></div><button class="btn ghost" id="rv">Показати відповідь</button></div></div>`;
       $('rv').onclick = () => this.go('reveal');
@@ -2141,7 +2144,7 @@ const Host = {
     } else if (v.opts) {
       const mx = Math.max(1, ...(L.dist || [0]));
       body = (v.emoji ? `<div class="emoji" style="font-size:clamp(48px,7vw,90px)">${v.emoji}</div>` : '') + (v.zoom ? `<img class="photo-full" src="${v.zoom}" alt=""><div class="credit">Фото: Wikimedia Commons</div>` : '') +
-        (v.grid ? picHtml(v, true) : '') + (v.spot ? spotHtml() : '') + `<div class="rightans">✅ Правильна відповідь: ${SHAPES[L.correct] || ''} ${esc(v.opts[L.correct] ?? '')}</div><div class="opts rev">${v.opts.map((o, i) => `<div class="opt o${i} ${i === L.correct ? 'ok' : ''}"><span class="sh">${SHAPES[i]}</span><span>${esc(o)}</span><span class="cnt">${(L.dist || [])[i] || 0}</span>${vchips((L.by || {})[i], byId)}<i class="bar" data-w="${((L.dist || [])[i] || 0) / mx * 100}"></i></div>`).join('')}</div>`;
+        (v.grid ? '<div class="rvs">' + picHtml(v, true) + '</div>' : '') + (v.spot ? spotHtml() : '') + `<div class="rightans">✅ Правильна відповідь: ${SHAPES[L.correct] || ''} ${esc(v.opts[L.correct] ?? '')}</div><div class="opts rev">${v.opts.map((o, i) => `<div class="opt o${i} ${i === L.correct ? 'ok' : ''}"><span class="sh">${SHAPES[i]}</span><span>${esc(o)}</span><span class="cnt">${(L.dist || [])[i] || 0}</span>${vchips((L.by || {})[i], byId)}<i class="bar" data-w="${((L.dist || [])[i] || 0) / mx * 100}"></i></div>`).join('')}</div>`;
     } else if (task.t === 'num') {
       body = `<div class="bignum">${fmt(L.answer)}${L.unit ? ` <span style="font-size:.4em">${esc(L.unit)}</span>` : ''}</div>
         <div class="closest">${(L.list || []).map((x) => `<div><span>${AV(byId[x.p])} ${esc(byId[x.p]?.name)}</span><span>${fmt(x.v)} ${L.pts[x.p] ? `<b style="color:var(--good)">+${L.pts[x.p]}</b>` : ''}</span></div>`).join('') || '<p class="lead center">Ніхто не відповів</p>'}</div>`;
