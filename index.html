@@ -247,6 +247,11 @@ input,select,textarea{font-size:max(16px,1em)}
 .freeze .cracks{position:absolute;inset:0;pointer-events:none}
 .freeze .icebar{width:min(260px,70vw);height:12px;border-radius:99px;background:rgba(255,255,255,.5);overflow:hidden}
 .freeze .icebar i{display:block;height:100%;background:#0b3a66;width:0;transition:width .1s}
+/* малюнок на великому екрані: художник ліворуч, полотно праворуч на всю висоту */
+.drawlay{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
+.drawlay .perfbox{flex-direction:column;text-align:center}
+.drawlay #dc.drawc{width:auto;max-width:62vw;aspect-ratio:1}
+@media (max-width:860px){.drawlay{grid-template-columns:1fr}}
 /* картинки-завдання: компактний заголовок, щоб усе влізло */
 .question.sm{font-size:clamp(22px,2.6vw,36px)}
 .rvs .pgrid{max-width:min(620px,100%)}.rvs .pgrid .pc{font-size:clamp(18px,min(2.8vw,4vh),40px)}
@@ -2069,9 +2074,9 @@ const Host = {
       if (v.sub && !v.perf) body = `<p class="lead center" style="margin:-2vh auto 0;font-size:20px">${esc(v.sub)}</p>` + body;
       if (v.perf) {
         const pf = d.players.find((p) => p.id === s.perf) || { av: '🎭', name: '—' };
-        body += `<div class="perfbox"><div class="pa">${AV(pf)}</div><div><div class="pn">${esc(pf.name)} ${esc(PERF[task.t])}!</div>
+        body += `${task.t === 'draw' ? '<div class="drawlay">' : ''}<div class="perfbox"><div class="pa">${AV(pf)}</div><div><div class="pn">${esc(pf.name)} ${esc(PERF[task.t])}!</div>
           <p class="lead">${v.alias ? 'Слова бачить тільки пояснювач. Вгадуйте вголос — кожне слово дає бали і пояснювачу, і тому, хто вгадав!' : 'Слово бачить тільки виконавець. Вгадуйте вголос! Хто вгадав — виконавець відмітить на телефоні.'}${s.mode === 'teams' ? ' <b>Вгадувати можуть усі команди!</b>' : ''}</p>
-          ${v.alias ? '<div class="alc" id="alc">0</div>' : ''}</div></div>${task.t === 'draw' ? '<canvas id="dc" class="drawc" width="1000" height="1000"></canvas>' : ''}`;
+          ${v.alias ? '<div class="alc" id="alc">0</div>' : ''}</div></div>${task.t === 'draw' ? '<canvas id="dc" class="drawc" width="1000" height="1000"></canvas></div>' : ''}`;
         this.strokes = null; this.drawn = '';
       }
       if (v.opts && !v.spot && !v.quads) body += `<div class="opts${v.opts.some((o) => o.length > 36) ? ' one' : ''}">${v.opts.map((o, i) => `<div class="opt o${i}" style="animation-delay:${.25 + i * .14}s"><span class="sh">${SHAPES[i]}</span><span>${esc(o)}</span></div>`).join('')}</div>`;
@@ -2080,14 +2085,14 @@ const Host = {
       $('app').innerHTML = `<div class="fade" style="display:grid;gap:18px">${this.header(this.rtag())}
         <div class="qhead"><span class="kind">${esc(v.kind)}</span><div class="cring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="cbg"/><circle cx="50" cy="50" r="44" class="cfg" id="cfg"/></svg><div class="clock" id="clock">${v.sec}</div></div></div>
         <div class="timebar"><i id="tb"></i></div>
-        <div class="qstage" style="--wc:${THEME_COL[(s.played || [])[roundOf(s.idx)]] || '#c8102e'}"><div class="qtheme">${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[0])} ${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[1])}</div><div class="question${v.spot || v.grid ? ' sm' : ''}">${esc(v.q)}</div>${body}</div>
+        <div class="qstage" style="--wc:${THEME_COL[(s.played || [])[roundOf(s.idx)]] || '#c8102e'}"><div class="qtheme">${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[0])} ${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[1])}</div><div class="question${v.spot || v.grid || task.t === 'draw' ? ' sm' : ''}">${esc(v.q)}</div>${body}</div>
         <div class="pwfeed" id="pwfeed"></div>
         <div class="row" style="justify-content:space-between"><div class="answered" id="ans"></div><button class="btn ghost" id="rv">Показати відповідь</button></div></div>`;
       $('rv').onclick = () => this.go('reveal');
       if (v.zoom) this.zoomAnim(v, task);
       if (v.spot) spotDraw(v, false);
     }
-    if (v.perf && task.t === 'draw') { const c = $('dc'); if (c) { const top = c.getBoundingClientRect().top + scrollY; c.style.maxHeight = Math.max(180, innerHeight - top - 90) + 'px'; } this.paint(c, this.strokes); }
+    if (v.perf && task.t === 'draw') { const c = $('dc'); if (c) { const top = c.getBoundingClientRect().top + scrollY; c.style.maxHeight = c.style.height = Math.max(320, innerHeight - top - 24) + 'px'; } this.paint(c, this.strokes); }
     if (v.alias && $('alc')) $('alc').textContent = ((this.pa && this.pa.w) || []).length;
     const left = Math.max(0, (s.q_end - (s.pauseAt || this.now())) / 1000), sec = Math.ceil(left);
     $('clock').textContent = sec; $('clock').classList.toggle('low', sec <= 5); const cf = $('cfg'); if (cf) { cf.style.strokeDashoffset = 276.5 * (1 - left / v.sec); cf.classList.toggle('low', sec <= 5); }
