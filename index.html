@@ -249,7 +249,9 @@ input,select,textarea{font-size:max(16px,1em)}
 .freeze .icebar i{display:block;height:100%;background:#0b3a66;width:0;transition:width .1s}
 /* малюнок на великому екрані: художник ліворуч, полотно праворуч на всю висоту */
 .drawlay{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
-.drawlay .perfbox{flex-direction:column;text-align:center}
+.drawlay .perfbox{flex-direction:column;text-align:center;gap:8px}
+.drawlay .perfbox .pa{font-size:clamp(56px,6vw,90px)}
+.drawlay .perfbox .pn{font-size:clamp(24px,2.8vw,38px)}
 .drawlay #dc.drawc{max-width:none;aspect-ratio:1}
 @media (max-width:860px){.drawlay{grid-template-columns:1fr}}
 /* картинки-завдання: компактний заголовок, щоб усе влізло */
@@ -2085,14 +2087,14 @@ const Host = {
       $('app').innerHTML = `<div class="fade" style="display:grid;gap:18px">${this.header(this.rtag())}
         <div class="qhead"><span class="kind">${esc(v.kind)}</span><div class="cring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="cbg"/><circle cx="50" cy="50" r="44" class="cfg" id="cfg"/></svg><div class="clock" id="clock">${v.sec}</div></div></div>
         <div class="timebar"><i id="tb"></i></div>
-        <div class="qstage" style="--wc:${THEME_COL[(s.played || [])[roundOf(s.idx)]] || '#c8102e'}"><div class="qtheme">${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[0])} ${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[1])}</div><div class="question${v.spot || v.grid || task.t === 'draw' ? ' sm' : ''}">${esc(v.q)}</div>${body}</div>
+        <div class="qstage" style="--wc:${THEME_COL[(s.played || [])[roundOf(s.idx)]] || '#c8102e'}"><div class="qtheme">${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[0])} ${esc(((s.titles || [])[roundOf(s.idx)] || ['', ''])[1])}</div>${task.t === 'draw' ? '' : `<div class="question${v.spot || v.grid ? ' sm' : ''}">${esc(v.q)}</div>`}${body}</div>
         <div class="pwfeed" id="pwfeed"></div>
         <div class="row" style="justify-content:space-between"><div class="answered" id="ans"></div><button class="btn ghost" id="rv">Показати відповідь</button></div></div>`;
       $('rv').onclick = () => this.go('reveal');
       if (v.zoom) this.zoomAnim(v, task);
       if (v.spot) spotDraw(v, false);
     }
-    if (v.perf && task.t === 'draw') { const c = $('dc'); if (c) { const top = c.getBoundingClientRect().top + scrollY; const sz = Math.min(Math.max(320, innerHeight - top - 24), innerWidth * .6); c.style.maxHeight = 'none'; c.style.height = c.style.width = sz + 'px'; } this.paint(c, this.strokes); }
+    if (v.perf && task.t === 'draw') { const c = $('dc'); if (c) { const top = c.getBoundingClientRect().top + scrollY; const sz = Math.min(Math.max(340, innerHeight - top - 16), innerWidth * .62); c.style.maxHeight = 'none'; c.style.height = c.style.width = sz + 'px'; } this.paint(c, this.strokes); }
     if (v.alias && $('alc')) $('alc').textContent = ((this.pa && this.pa.w) || []).length;
     const left = Math.max(0, (s.q_end - (s.pauseAt || this.now())) / 1000), sec = Math.ceil(left);
     $('clock').textContent = sec; $('clock').classList.toggle('low', sec <= 5); const cf = $('cfg'); if (cf) { cf.style.strokeDashoffset = 276.5 * (1 - left / v.sec); cf.classList.toggle('low', sec <= 5); }
