@@ -1424,8 +1424,14 @@ function confetti(n = 160) {
   const ps = Array.from({ length: n }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .35, vx: (Math.random() - .5) * 16, vy: -Math.random() * 16 - 4, r: Math.random() * 6 + 4, c: cols[rnd(cols.length)], a: Math.random() * 6, va: (Math.random() - .5) * .3 }));
   let t = 0; (function f() { g.clearRect(0, 0, cv.width, cv.height); for (const p of ps) { p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = p.c; g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); g.restore(); } if (++t < 200) requestAnimationFrame(f); else g.clearRect(0, 0, cv.width, cv.height); })();
 }
-let actx = null;
-function tone(f = 880, d = .15, v = .15) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(v, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d); o.start(); o.stop(actx.currentTime + d); } catch (e) {} }
+let actx = null, masterOut = null;
+// загальний вихід звуку: компресор + підсилення — на ноутбуці звучить гучніше й не хрипить
+function master() {
+  if (masterOut) return masterOut;
+  const c = actx.createDynamicsCompressor(); c.threshold.value = -18; c.knee.value = 12; c.ratio.value = 4; c.attack.value = .003; c.release.value = .2;
+  const g = actx.createGain(); g.gain.value = 2.2; c.connect(g); g.connect(actx.destination); masterOut = c; return c;
+}
+function tone(f = 880, d = .15, v = .15) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(master()); g.gain.setValueAtTime(v, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d); o.start(); o.stop(actx.currentTime + d); } catch (e) {} }
 const chime = () => { [660, 880, 1320].forEach((f, i) => setTimeout(() => tone(f, .25), i * 110)); };
 
 // ── Голос ведучого: короткі фрази, записані заздалегідь (ElevenLabs, голос Illia), в одному файлі voice.mp3 ──
@@ -1458,7 +1464,7 @@ const Voice = {
     try { this.src && this.src.stop(); } catch (e) {}
     let t = actx.currentTime + .05;
     Music.duck(parts.reduce((x, p) => x + (p[2] - p[1]) * 1000 + 150, 400));
-    parts.forEach((p, k) => { const src = actx.createBufferSource(); src.buffer = bufs[k]; const g = actx.createGain(); g.gain.value = 1.15; src.connect(g); g.connect(actx.destination); src.start(t, p[1], p[2] - p[1]); this.src = src; t += p[2] - p[1] + .15; });
+    parts.forEach((p, k) => { const src = actx.createBufferSource(); src.buffer = bufs[k]; const g = actx.createGain(); g.gain.value = 1.15; src.connect(g); g.connect(master()); src.start(t, p[1], p[2] - p[1]); this.src = src; t += p[2] - p[1] + .15; });
   },
   cue(...names) { return this.play(names.filter((n) => CUES[n]).map((n) => [0, ...CUES[n]])); },
   toggle() { this.on = !this.on; ls.set('kviz_voice', this.on); try { this.src && this.src.stop(); } catch (e) {} },
@@ -1468,7 +1474,7 @@ const REACTS = ['😂', '🔥', '👏', '😱', '🤯', '❤️', '🎉', '🤡'
 // ── Фонова музика (лише на екрані ведучого): дзвіночки-арпеджіо + м'який фон, 72 удари/хв; притихає, коли говорить ведучий ──
 const Music = {
   // Весела фонова музика: власна мелодія, генерується на льоту і не повторюється однаково
-  on: ls.get('kviz_music', true), playing: false, timer: null, out: null, step: 0, next: 0, vol: .045, noise: null, mel: null,
+  on: ls.get('kviz_music', true), playing: false, timer: null, out: null, step: 0, next: 0, vol: .07, noise: null, mel: null,
   // Частини пісні: акорди по такту (MIDI основного тону + тип)
   SECT: [
     [[60, 'M'], [67, 'M'], [69, 'm'], [65, 'M']],   // C G Am F
@@ -1483,7 +1489,7 @@ const Music = {
     if (!this.on || this.playing || !(window.AudioContext || window.webkitAudioContext)) return;
     actx = actx || new (window.AudioContext || window.webkitAudioContext)(); try { actx.resume(); } catch (e) {}
     if (!this.noise) { const b = actx.createBuffer(1, actx.sampleRate * .3, actx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = b; }
-    this.out = actx.createGain(); this.out.gain.value = 0; this.out.connect(actx.destination); this.out.gain.setTargetAtTime(this.vol, actx.currentTime, 1.2);
+    this.out = actx.createGain(); this.out.gain.value = 0; this.out.connect(master()); this.out.gain.setTargetAtTime(this.vol, actx.currentTime, 1.2);
     this.playing = true; this.step = 0; this.mel = null; this.next = actx.currentTime + .2; this.timer = setInterval(() => this.sched(), 120);
   },
   stop() { if (!this.playing) return; this.playing = false; clearInterval(this.timer); const o = this.out; o.gain.setTargetAtTime(0, actx.currentTime, .4); setTimeout(() => { try { o.disconnect(); } catch (e) {} }, 2500); },
@@ -1629,8 +1635,11 @@ const Host = {
       } else if (v.perf) {
         const a = (ans.find((x) => x.p === s.perf) || {}).a || {};
         last.perf = s.perf; last.secret = v.secret; last.sub = v.sub;
-        if (v.alias) { const n = Math.min(40, (a.w || []).length); if (n) pts[s.perf] = n * 150; last.w = (a.w || []).slice(0, 40); }
-        else if (a.g && a.g !== s.perf && this.d.players.some((p) => p.id === a.g && (s.mode !== 'teams' || p.team === (this.d.players.find((x) => x.id === s.perf) || {}).team))) { const sp = Math.max(0, 1 - (((this.gAt || {})[s.round + ':' + s.idx] || this.now()) - s.q_start) / durMs); pts[a.g] = Math.round(300 + 500 * sp); pts[s.perf] = Math.round(200 + 300 * sp); last.g = a.g; } // що швидше вгадали — то більше
+        if (v.alias) { const n = Math.min(40, (a.w || []).length); if (n) pts[s.perf] = n * 150; last.w = (a.w || []).slice(0, 40);
+          // кожне вгадане слово — ще й +100 тому, хто вгадав (з будь-якої команди)
+          last.wg = {};
+          for (const id of (a.wg || []).slice(0, 40)) { const p = this.d.players.find((x) => x.id === id); if (!p || id === s.perf) continue; pts[id] = (pts[id] || 0) + 100; last.wg[id] = (last.wg[id] || 0) + 1; } }
+        else if (a.g && a.g !== s.perf && this.d.players.some((p) => p.id === a.g)) { const sp = Math.max(0, 1 - (((this.gAt || {})[s.round + ':' + s.idx] || this.now()) - s.q_start) / durMs); pts[a.g] = Math.round(300 + 500 * sp); pts[s.perf] = Math.round(200 + 300 * sp); last.g = a.g; } // що швидше вгадали — то більше
         if (a.s) this.strokes = a.s;
       } else if (task.t === 'num') {
         const list = ans.map((a) => ({ p: a.p, v: Number(a.a), diff: Math.abs(Number(a.a) - v.answer) })).filter((x) => isFinite(x.v)).sort((a, b) => a.diff - b.diff || 0);
@@ -2058,7 +2067,7 @@ const Host = {
       if (v.perf) {
         const pf = d.players.find((p) => p.id === s.perf) || { av: '🎭', name: '—' };
         body += `<div class="perfbox"><div class="pa">${AV(pf)}</div><div><div class="pn">${esc(pf.name)} ${esc(PERF[task.t])}!</div>
-          <p class="lead">${v.alias ? 'Слова бачить тільки пояснювач. Вгадуйте вголос — кожне слово дає бали.' : 'Слово бачить тільки виконавець. Вгадуйте вголос! Хто вгадав — виконавець відмітить на телефоні.'}${s.mode === 'teams' && pf.team != null && TEAMS[pf.team] ? ` <b>Вгадує лише команда ${TEAMS[pf.team].e} ${esc(TEAMS[pf.team].n)}!</b>` : ''}</p>
+          <p class="lead">${v.alias ? 'Слова бачить тільки пояснювач. Вгадуйте вголос — кожне слово дає бали і пояснювачу, і тому, хто вгадав!' : 'Слово бачить тільки виконавець. Вгадуйте вголос! Хто вгадав — виконавець відмітить на телефоні.'}${s.mode === 'teams' ? ' <b>Вгадувати можуть усі команди!</b>' : ''}</p>
           ${v.alias ? '<div class="alc" id="alc">0</div>' : ''}</div></div>${task.t === 'draw' ? '<canvas id="dc" class="drawc" width="1000" height="1000"></canvas>' : ''}`;
         this.strokes = null; this.drawn = '';
       }
@@ -2125,7 +2134,7 @@ const Host = {
     if (v.perf) {
       const pf = byId[L.perf] || { av: '🎭', name: '—' }, gu = byId[L.g];
       body = `${v.alias ? `<div class="bignum">${(L.w || []).length}</div><p class="lead center" style="margin:0 auto;font-size:20px">слів вгадали за ${AV(pf) + ' ' + esc(pf.name)}</p>
-          <div class="row" style="justify-content:center">${(L.w || []).map((w) => `<span class="tag">${esc(w)}</span>`).join('')}</div>`
+          <div class="row" style="justify-content:center">${(L.w || []).map((w) => `<span class="tag">${esc(w)}</span>`).join('')}</div>${Object.keys(L.wg || {}).length ? `<div class="row" style="justify-content:center">${Object.entries(L.wg).sort((x, y) => y[1] - x[1]).map(([id, n]) => byId[id] ? `<span class="pwchip good">${AV(byId[id])} ${esc(byId[id].name)} вгадав(ла) ${n} · +${n * 100}</span>` : '').join('')}</div>` : ''}`
         : `<div class="bignum" style="font-size:clamp(40px,7vw,90px)">${esc(L.secret)}</div>${L.sub ? `<p class="lead center" style="margin:0 auto;font-size:20px">${esc(L.sub)}</p>` : ''}
           <div class="star" style="font-size:clamp(22px,3vw,34px)">${gu ? `${AV(gu) + ' ' + esc(gu.name)} вгадав(ла)! +${L.pts[gu.id]} · ${esc(pf.name)} +${L.pts[L.perf]}` : 'Цього разу ніхто не вгадав'}</div>`}
         ${task.t === 'draw' ? '<canvas id="dc" class="drawc" width="1000" height="1000" style="max-height:38vh;width:auto"></canvas>' : ''}`;
@@ -2482,24 +2491,25 @@ const Player = {
     if (!mine) {
       $('app').innerHTML = `<div class="phone fade">${top}<div class="row" style="justify-content:space-between"><span class="kind">${esc(v.kind)}</span><span class="clock" id="clock" style="font-size:36px"></span></div><div class="timebar"><i id="tb"></i></div>
         <div class="panel stitched center" style="display:grid;gap:10px;padding:34px 20px"><div style="font-size:80px;line-height:1">${AV(pf)}</div><h2 style="font-size:24px">${esc(pf.name)} ${esc(PERF[task.t])}!</h2>
-        ${task.t === 'draw' ? '<canvas id="vc" class="drawc" width="1000" height="1000"></canvas>' : ''}<p class="lead" style="margin:0 auto">${s.mode === 'teams' && pf.team != null && pf.team !== this.meP()?.team ? `Вгадує лише команда ${TEAMS[pf.team] ? TEAMS[pf.team].e + ' ' + esc(TEAMS[pf.team].n) : 'суперників'}. Мовчи й не підказуй 🤫 — можеш кинути помідор 🍅` : `Кричи відповідь вголос! ${v.alias ? 'Кожне вгадане слово — бали пояснювачу.' : 'Хто вгадав першим — отримає бали.'}`}</p></div></div>`;
+        ${task.t === 'draw' ? '<canvas id="vc" class="drawc" width="1000" height="1000"></canvas>' : ''}<p class="lead" style="margin:0 auto">Кричи відповідь вголос! ${v.alias ? 'Кожне вгадане слово — бали і тобі, і пояснювачу!' : 'Хто вгадав першим — отримає бали.'}</p></div></div>`;
       if (task.t === 'draw') { this.drawn = ''; this.viewStrokes(); }
       this.tick(); return;
     }
-    const P = this.pf = { idx: s.idx, w: [], strokes: [], g: null, dirty: false, word: null, deck: v.alias ? aliasDeck(v.th) : null };
-    const myTeam = this.d.state.mode === 'teams' ? this.meP()?.team : null;
-    const others = this.d.players.filter((p) => p.id !== this.me.id && (myTeam == null || p.team === myTeam)); // у командах вгадує лише своя команда
+    const P = this.pf = { idx: s.idx, w: [], wg: [], strokes: [], g: null, dirty: false, word: null, deck: v.alias ? aliasDeck(v.th) : null };
+    const others = this.d.players.filter((p) => p.id !== this.me.id); // вгадувати можуть усі учасники, з будь-якої команди
     const guessHtml = `<div class="eyebrow">Хто вгадав першим?</div><div class="pick" id="gp">${others.map((p) => `<button type="button" data-g="${p.id}"><span class="a">${AV(p)}</span><span>${esc(p.name)}</span></button>`).join('')}</div>
       <button class="link" id="gnone">Ніхто не вгадав, завершити</button>`;
     let inner = '';
-    if (v.alias) { P.word = P.deck.pop(); inner = `<div class="secretw" id="aw">${esc(P.word)}</div><div class="row" style="justify-content:center"><button class="btn go big" id="ay">Вгадали ✓</button><button class="btn ghost big" id="an">Пропуск</button></div><div class="center lead" style="margin:0 auto">Вгадано: <b id="ac">0</b></div>`; }
+    if (v.alias) { P.word = P.deck.pop(); inner = `<div class="secretw" id="aw">${esc(P.word)}</div>${others.length ? `<div class="eyebrow">Хто вгадав? Тисни на гравця</div><div class="pick" id="ag">${others.map((p) => `<button type="button" data-ag="${p.id}"><span class="a">${AV(p)}</span><span>${esc(p.name)}</span></button>`).join('')}</div>` : ''}<div class="row" style="justify-content:center">${others.length ? '' : '<button class="btn go big" id="ay">Вгадали ✓</button>'}<button class="btn ghost big" id="an">Пропуск</button></div><div class="center lead" style="margin:0 auto">Вгадано: <b id="ac">0</b></div>`; }
     else inner = `<div class="secretw">${esc(v.secret)}</div>${v.sub ? `<p class="lead center" style="margin:-6px auto 0">${esc(v.sub)}</p>` : ''}${task.t === 'draw' ? '<canvas id="pc" class="drawc" width="1000" height="1000"></canvas><button class="link" id="pclr">Стерти все</button>' : ''}${guessHtml}`;
     $('app').innerHTML = `<div class="phone fade">${top}<div class="row" style="justify-content:space-between"><span class="kind">${esc(v.kind)} · твій вихід!</span><span class="clock" id="clock" style="font-size:36px"></span></div><div class="timebar"><i id="tb"></i></div>
       <p class="lead center" style="margin:0 auto">${esc(v.q)}. Не показуй екран іншим!</p>${inner}<div class="err" id="aerr"></div></div>`;
-    const send = async () => { if (this.pf !== P) return; const data = { w: P.w, g: P.g || undefined, done: P.done || undefined, s: task.t === 'draw' ? P.strokes : undefined };
+    const send = async () => { if (this.pf !== P) return; const data = { w: P.w, wg: v.alias ? P.wg : undefined, g: P.g || undefined, done: P.done || undefined, s: task.t === 'draw' ? P.strokes : undefined };
       try { const r = await rpc('ng_perf', { p_code: this.code, p_player: this.me.id, p_secret: this.me.secret, p_idx: P.idx, p_data: data }); if (r === 'big') { P.strokes = P.strokes.map((st) => st.filter((_, i) => i % 4 < 2)); } } catch (e) { P.dirty = true; } };
     if (v.alias) {
-      $('ay').onclick = () => { P.w.push(P.word); $('ac').textContent = P.w.length; if (!P.deck.length) P.deck = shuffle(ALIAS.slice()); P.word = P.deck.pop(); $('aw').textContent = P.word; send(); };
+      const got = (who) => { P.w.push(P.word); P.wg.push(who || ''); $('ac').textContent = P.w.length; if (!P.deck.length) P.deck = shuffle(ALIAS.slice()); P.word = P.deck.pop(); $('aw').textContent = P.word; send(); };
+      if ($('ay')) $('ay').onclick = () => got('');
+      if ($('ag')) $('ag').onclick = (e) => { const b = e.target.closest('[data-ag]'); if (!b) return; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); if (navigator.vibrate) navigator.vibrate(20); got(b.dataset.ag); };
       $('an').onclick = () => { if (!P.deck.length) P.deck = shuffle(ALIAS.slice()); P.word = P.deck.pop(); $('aw').textContent = P.word; };
     } else {
       $('gp').onclick = (e) => { const b = e.target.closest('[data-g]'); if (!b) return; P.g = b.dataset.g; $('gp').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); send(); };
