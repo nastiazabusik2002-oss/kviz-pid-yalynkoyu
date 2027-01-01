@@ -1407,6 +1407,9 @@ function picHtml(v, reveal) {
   return `<div class="pgrid${v.quads ? ' quads' : ''}">${v.quads ? '<b class="qa">А</b><b class="qb">Б</b><b class="qc">В</b><b class="qd">Г</b>' : ''}${cells}</div>`;
 }
 // Оновлюємо лише коли вміст змінився — щоб значки не блимали на кожному опитуванні
+// зіграні питання з усіх ігор на цьому ноутбуці (окрім службових __t/__g)
+function mergeUsed(a, b) { const o = {}; for (const src of [a || {}, b || {}]) for (const [k, v] of Object.entries(src)) if (!k.startsWith('__') && Array.isArray(v)) o[k] = [...new Set([...(o[k] || []), ...v])]; return o; }
+function saveUsed(u) { const m = mergeUsed(ls.get('kviz_used', {}), u); if (JSON.stringify(m) !== JSON.stringify(ls.get('kviz_used', {}))) ls.set('kviz_used', m); }
 function setHtml(el, html) { if (el && el.__h !== html) { el.__h = html; el.innerHTML = html; } }
 // Хто обрав цей варіант: персонажі з іменами
 function vchips(ids, byId, small) {
@@ -1596,6 +1599,7 @@ const Host = {
       d.offset = d.now - Date.now(); this.d = d;
       if (await syncPhotos(this.h.code, d.players)) { this.lastPhase = ''; this.lobbySig = ''; }
       const st = d.state;
+      if (st.used) saveUsed(st.used); // пам'ятаємо зіграні питання і для наступних нових ігор
       if (st.phase === 'lobby' && st.mode === 'teams' && !this.busy && d.players.some((p) => p.team == null || p.team >= (st.nteams || 3))) await this.assignTeams(false);
       if (st.phase === 'q' && st.perf) {
         const a = await rpc('ng_host_answers', { p_code: this.h.code, p_secret: this.h.secret, p_idx: st.idx });
@@ -1708,7 +1712,7 @@ const Host = {
       if (s.mode === 'teams') await this.assignTeams(false);
       else await rpc('ng_host_teams', { p_code: this.h.code, p_secret: this.h.secret, p_teams: null });
       const snap = Object.fromEntries(this.d.players.map((p) => [p.id, action === 'again' ? p.score : 0]));
-      return this.startVote({ phase: 'vote', mode: s.mode, nteams: s.nteams, rounds: s.rounds || 5, round: (s.round || 0) + 1, tasks: [], titles: [], played: [], steps: {}, tsteps: {}, stats: {}, used: { ...(s.used || {}), __t: [], __g: [] }, idx: -1, awarded: [], rstart: snap }, 0);
+      return this.startVote({ phase: 'vote', mode: s.mode, nteams: s.nteams, rounds: s.rounds || 5, round: (s.round || 0) + 1, tasks: [], titles: [], played: [], steps: {}, tsteps: {}, stats: {}, used: { ...mergeUsed(ls.get('kviz_used', {}), s.used || {}), __t: [], __g: [] }, idx: -1, awarded: [], rstart: snap }, 0);
     }
     if (action === 'pause') { // пауза таймера: зсуваємо початок і кінець на час простою
       if (s.phase === 'reveal') return this.go('hold');
