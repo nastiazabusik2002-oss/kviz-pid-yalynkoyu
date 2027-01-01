@@ -2401,8 +2401,8 @@ const Player = {
       $('app').innerHTML = `<div class="phone fade">${top}<div class="row" style="justify-content:space-between"><span class="kind">${esc(v.kind)}</span><span class="clock" id="clock" style="font-size:36px"></span></div>
         <div class="timebar"><i id="tb"></i></div><div class="qsmall">${esc(v.q)}</div>${v.sub ? `<p class="lead center" style="margin:0 auto">${esc(v.sub)}</p>` : ''}${v.emoji ? `<div class="emoji" style="font-size:64px;padding:0">${v.emoji}</div>` : ''}${v.zoom ? '<p class="lead center" style="margin:0 auto">Дивись на великий екран — фото відкривається по кусочку</p>' : ''}${v.grid || v.spot ? '<p class="lead center" style="margin:0 auto">👀 Дивись на великий екран!</p>' : ''}${body}<div class="err" id="aerr"></div></div>`;
       document.querySelectorAll('[data-ans]').forEach((b) => { b.onclick = () => this.answer(task.t === 'who' ? b.dataset.ans : +b.dataset.ans, b); });
-      // заморозка: 8 с з моменту, коли телефон її побачив
-      if (has('freeze')) { this.frz = this.frz || {}; const key = s.round + ':' + s.idx; this.frz[key] = this.frz[key] || Date.now() + 8000;
+      // заморозка: 12 с або поки не розіб'ють тапами
+      if (has('freeze') && (this.frz = this.frz || {}, this.frz[s.round + ':' + s.idx] ?? (this.frz[s.round + ':' + s.idx] = Date.now() + 12000)) > Date.now()) { const key = s.round + ':' + s.idx; // розбитий лід (0) більше не з'являється
         document.querySelectorAll('.freeze').forEach((x) => x.remove());
         const ov = document.createElement('div'); ov.className = 'freeze'; const NEED = 18; let hits = 0;
         ov.innerHTML = `<svg class="cracks" viewBox="0 0 100 100" preserveAspectRatio="none" id="frzc"></svg><div>🥶</div><b>${byP('freeze')} тебе заморозив(ла)!</b><span>Тапай по екрану, щоб розбити лід! 👊</span><div class="icebar"><i id="frzb"></i></div><span id="frzt"></span>`;
