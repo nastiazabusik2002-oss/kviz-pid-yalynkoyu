@@ -1376,7 +1376,7 @@ function spotDraw(v, reveal) {
     quads.forEach((q, k) => {
       const qx = (q % 2) * W / 2, qy = Math.floor(q / 2) * H / 2, kind = kinds[k];
       // шукаємо найстрокатіше місце в чверті, щоб зміну можна було помітити
-      let bestC = null, bestV = -1;
+      let bestC = null, bestV = -Infinity;
       for (let t = 0; t < 14; t++) {
         const x = Math.round(qx + R + 14 + r() * (W / 2 - 2 * R - 28)), y = Math.round(qy + R + 14 + r() * (H / 2 - 2 * R - 28));
         const d = b.getImageData(x - R, y - R, 2 * R, 2 * R).data; let s1 = 0, s2 = 0, sat = 0, n = 0;
