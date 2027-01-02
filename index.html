@@ -7384,7 +7384,7 @@ const Club = {
         <tbody>${ms.map(([m, v], i) => `<tr><td>${place(ms, i)}</td><td><span class="a">${AVm(byM[m])}</span> ${esc(byM[m]?.name || '—')}</td>${rs.map((r) => `<td>${fmt(G.rounds[r].p[m] || 0)}</td>`).join('')}<td><b>${fmt(v)}</b></td></tr>`).join('')}</tbody></table></div></details>`; }).join('');
     return overall + `<div style="display:grid;gap:10px"><h2 style="font-size:22px">Ігри по раундах</h2>${gl}</div>`;
   },
-  pinForm(mid, purpose) {
+  pinForm(mid, purpose, thenNew) {
     this.view = 'form'; const m = this.info.members.find((x) => x.id === mid); if (!m) return;
     $('app').innerHTML = `<form class="phone fade" id="pinf"><div class="panel" style="display:grid;gap:14px;justify-items:center;text-align:center">
       <div class="me"><div class="av">${AVm(m)}</div><div class="nm">${esc(m.name)}</div></div>
@@ -7398,7 +7398,7 @@ const Club = {
       $('pgo').disabled = true;
       try {
         let r;
-        if (purpose === 'host') { const cs = secret(); r = await rpc('ng_club_host_login', { p_token: this.tk, p_member: mid, p_pin: pin, p_csecret: cs }); if (r.ok) { this.host = { csecret: cs }; ls.set('kviz_ch_' + this.tk, this.host); } }
+        if (purpose === 'host') { const cs = secret(); r = await rpc('ng_club_host_login', { p_token: this.tk, p_member: mid, p_pin: pin, p_csecret: cs }); if (r.ok) { this.host = { csecret: cs }; ls.set('kviz_ch_' + this.tk, this.host); if (thenNew) return this.newGame(); } }
         else { const ds = secret(); r = await rpc('ng_club_login', { p_token: this.tk, p_member: mid, p_pin: pin, p_dsecret: ds }); if (r.member) { this.me = { member: mid, dsecret: ds }; ls.set('kviz_cm_' + this.tk, this.me); } }
         if (r.error) { $('perr').textContent = r.error === 'locked' ? `Забагато спроб. Спробуй через ${Math.ceil(r.wait / 60)} хв.` : r.error === 'pin' ? `Неправильний PIN${r.left != null ? ` · залишилось спроб: ${r.left}` : ''}` : 'Не вдалося увійти.'; $('pgo').disabled = false; $('pin').value = ''; return; }
         this.render();
@@ -7469,7 +7469,9 @@ const Club = {
     const b = $('hnew'); if (b) b.disabled = true;
     try { const rs = secret(), code = await rpc('ng_club_newgame', { p_token: this.tk, p_csecret: this.host.csecret, p_rsecret: rs });
       this.host.rsecret = rs; this.host.rroom = code; ls.set('kviz_ch_' + this.tk, this.host); ls.set('kviz_host', { code, secret: rs, club: this.tk }); location.hash = 'host';
-    } catch (e) { if ($('cerr')) $('cerr').textContent = 'Не вдалося створити гру. Можливо, ведучим став інший пристрій — увійди як власник ще раз.'; if (b) b.disabled = false; }
+    } catch (e) { // ключ великого екрана застарів (власник входив з іншого пристрою) — просимо PIN і одразу створюємо гру
+      if (/\(400\)/.test(String(e && e.message))) { ls.del('kviz_ch_' + this.tk); this.host = null; const ow = this.info.members.find((m) => m.owner); if (ow) return this.pinForm(ow.id, 'host', true); }
+      if ($('cerr')) $('cerr').textContent = 'Не вдалося створити гру: ' + (e && e.message || 'немає зв\'язку'); if (b) b.disabled = false; }
   },
 };
 function createClubForm() {
