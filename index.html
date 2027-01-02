@@ -521,7 +521,7 @@ input::placeholder{color:#5d6478}
 .pausev{background:rgba(6,8,12,.72)}
 #pausebtn{background:var(--paper-2);color:var(--ink);border:1px solid var(--line)}
 #pausebtn.on{background:var(--red);border-color:var(--red)}
-.ctl{background:rgba(21,26,37,.92)!important;border:1px solid var(--line)!important;backdrop-filter:blur(10px)}
+.ctl{background:rgba(21,26,37,.92)!important;border:1px solid var(--line)!important;backdrop-filter:blur(10px);color:var(--ink)!important}
 .ptoast{background:#f4f2ee;color:#111}
 .freeze{color:#fff}
 .vchip{background:rgba(10,12,18,.55);color:#fff;border:1px solid rgba(255,255,255,.18)}
@@ -7041,7 +7041,7 @@ function timing(task) {
   const v = view(task);
   if (!READ_T.has(task.t)) return { read: 0, ans: v.sec };
   const len = String(v.q || '').length + (v.sub ? String(v.sub).length : 0) + (v.opts || []).join('').length * .6;
-  return { read: Math.min(15, Math.max(10, Math.round(7 + len / 22))), ans: task.t === 'logic' ? 40 : 10 };
+  return { read: 6, ans: task.t === 'logic' ? 40 : 8 }; // 6 с читаємо питання, 8 с на відповідь
 }
 const ansWin = (s, v) => (s.q_end && s.q_start ? (s.q_end - s.q_start) / 1000 : v.sec); // тривалість вікна відповіді, с
 const betIdx = (tasks, r) => { for (let i = r * PER + PER - 1; i >= r * PER; i--) if (tasks[i] && !PERF[tasks[i].t] && tasks[i].t !== 'who' && tasks[i].t !== 'num') return i; return -1; };
@@ -7321,15 +7321,16 @@ const Club = {
       <div class="club-grid">
         <div class="panel" style="display:grid;gap:14px;align-content:start">${me ? `
           <div class="me"><div class="av">${AVm(me)}</div><div class="nm">${esc(me.name)}</div></div>
-          ${I.room ? `<button class="btn go big" id="enter">Зайти в гру ▶</button>` : '<p class="lead center" style="margin:0 auto">Зараз гри немає. Коли ведучий її запустить — тут з\'явиться кнопка «Зайти в гру».</p>'}
+          ${I.room ? (me.owner ? `<button class="btn go big" id="remote">🎮 Пульт ведучого</button><p class="foot" style="margin:0;text-align:center">Зайдеш у гру з телефона з кнопками «Поїхали / Далі / Пауза». Великий екран лишається на ноутбуці.</p>` : `<button class="btn go big" id="enter">Зайти в гру ▶</button>`) : '<p class="lead center" style="margin:0 auto">Зараз гри немає. Коли ведучий її запустить — тут з\'явиться кнопка «Зайти в гру».</p>'}
           ${me.in ? '<p class="lead center" style="margin:0 auto">🟢 Ти вже в грі</p>' : `<button class="btn ${me.ready ? 'ghost' : 'go'}" id="rdy">${me.ready ? '✅ Я готовий · скасувати' : '✋ Я готовий грати'}</button>`}
           <div class="row" style="justify-content:center"><button class="btn ghost" id="eav">Змінити аватар</button><button class="link" id="out">Це не я</button></div>` : `
           <h2 style="font-size:26px">Хто ти?</h2><p class="lead">Обери себе і введи свій PIN. Ім'я в компанії постійне — так ми рахуємо твої результати за всі ігри.</p>
           <div class="pick" id="who">${I.members.map((m) => `<button type="button" data-m="${m.id}"><span class="a">${AVm(m)}</span><span>${esc(m.name)}</span></button>`).join('')}</div>
           <button class="btn go" id="newm">Я тут уперше</button>`}
           <div class="err" id="cerr"></div>
-          ${this.host ? `<div class="hostbox"><div class="eyebrow">Ти ведучий на цьому пристрої</div><div class="row">${I.room ? `<button class="btn ghost" id="hback">Екран гри ${esc(I.room)}</button>` : ''}<button class="btn go" id="hnew">${I.room ? 'Нова гра' : 'Почати гру'}</button></div></div>`
-            : `<button class="link" id="hlog">Я власник — вести гру з цього пристрою</button>`}
+          ${this.host ? `<div class="hostbox"><div class="eyebrow">🖥 Великий екран — цей пристрій</div><div class="row">${I.room ? `<button class="btn ghost" id="hback">Відкрити екран гри ${esc(I.room)}</button>` : ''}<button class="btn ${I.room ? 'ghost' : 'go'}" id="hnew">${I.room ? 'Нова гра' : 'Почати гру'}</button></div>
+            <p class="foot" style="margin:0;text-align:left">Екран гри відкривай на ноутбуці чи телевізорі. З телефона керуй кнопкою «🎮 Пульт ведучого».</p></div>`
+            : `<button class="link" id="hlog">🖥 Зробити цей пристрій великим екраном (ноутбук)</button>`}
         </div>
         <div style="display:grid;gap:16px;min-width:0"><div class="panel" id="mlist">${this.membersHtml()}</div>${this.histHtml()}</div>
       </div></div>`;
@@ -7340,9 +7341,10 @@ const Club = {
     if ($('who')) $('who').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) this.pinForm(b.dataset.m, 'login'); };
     if ($('newm')) $('newm').onclick = () => this.registerForm();
     if ($('enter')) $('enter').onclick = () => this.enter();
+    if ($('remote')) $('remote').onclick = () => this.enter(true);
     if ($('eav')) $('eav').onclick = () => this.avForm();
     if ($('out')) $('out').onclick = () => { ls.del('kviz_cm_' + this.tk); this.me = null; this.render(); };
-    if ($('hnew')) $('hnew').onclick = () => this.newGame();
+    if ($('hnew')) $('hnew').onclick = () => { const b = $('hnew'); if (I.room && !b.dataset.ok) { b.dataset.ok = 1; b.textContent = `Точно? Гра ${I.room} закриється`; b.className = 'btn go'; return; } this.newGame(); };
     if ($('hback')) $('hback').onclick = () => { ls.set('kviz_host', { code: I.room, secret: this.host.rsecret, club: this.tk }); location.hash = 'host'; };
     if ($('hlog')) $('hlog').onclick = () => { const ow = I.members.find((m) => m.owner); if (ow) this.pinForm(ow.id, 'host'); };
   },
@@ -7378,7 +7380,7 @@ const Club = {
     this.view = 'form'; const m = this.info.members.find((x) => x.id === mid); if (!m) return;
     $('app').innerHTML = `<form class="phone fade" id="pinf"><div class="panel" style="display:grid;gap:14px;justify-items:center;text-align:center">
       <div class="me"><div class="av">${AVm(m)}</div><div class="nm">${esc(m.name)}</div></div>
-      <label class="eyebrow" for="pin">${purpose === 'host' ? 'PIN власника, щоб вести гру з цього пристрою' : 'Твій PIN (4 цифри)'}</label>
+      <label class="eyebrow" for="pin">${purpose === 'host' ? 'PIN власника: цей пристрій стане великим екраном гри' : 'Твій PIN (4 цифри)'}</label>${purpose === 'host' ? '<p class="foot" style="margin:0">Роби це на ноутбуці. Попередній «великий екран» перестане ним бути. Щоб керувати грою з телефона, тут не треба — натисни «🎮 Пульт ведучого».</p>' : ''}
       <input id="pin" class="pinin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" placeholder="••••">
       <button class="btn go big" type="submit" id="pgo">Увійти</button><div class="err" id="perr"></div>
       <button type="button" class="link" id="pback">Назад</button></div></form>`;
@@ -7446,9 +7448,9 @@ const Club = {
       } catch (e2) { $('aerr').textContent = 'Немає зв\'язку, спробуй ще.'; $('ago').disabled = false; }
     };
   },
-  async enter() {
+  async enter(remote) {
     const me = this.meM(); if (!me) return;
-    try { const ps = secret(), r = await rpc('ng_club_enter', { p_token: this.tk, p_member: this.me.member, p_dsecret: this.me.dsecret, p_psecret: ps });
+    try { const ps = secret(), r = await rpc(remote ? 'ng_club_remote' : 'ng_club_enter', { p_token: this.tk, p_member: this.me.member, p_dsecret: this.me.dsecret, p_psecret: ps });
       if (r.error === 'av_taken') { this.pendingEnter = true; return this.avForm('Твого персонажа в цій грі вже обрали — вибери іншого, і заходимо.'); }
       if (r.error === 'session') { ls.del('kviz_cm_' + this.tk); this.me = null; return this.render(); }
       if (r.error) { if ($('cerr')) $('cerr').textContent = { no_game: 'Гра ще не почалась.', full: 'У грі вже 40 гравців.' }[r.error] || 'Не вдалося зайти.'; return; }
@@ -8303,7 +8305,7 @@ const Player = {
     const paused = !!(s.pauseAt || (s.phase === 'reveal' && s.hold));
     const el = document.createElement('div'); el.className = 'ctl'; el.id = 'ctlbar'; el.dataset.sig = sig;
     const canPause = ['q', 'vote', 'cards', 'bet', 'reveal'].includes(s.phase);
-    el.innerHTML = `<b>👑 Ти ведеш</b>${canPause ? `<button class="btn ghost" type="button" id="ctlp">${paused ? '▶ Далі' : '⏸ Пауза'}</button>` : ''}<button class="btn go" type="button" id="ctlg">${b[1]}</button>`;
+    el.innerHTML = `<b>🎮 Пульт ведучого</b>${canPause ? `<button class="btn ghost" type="button" id="ctlp">${paused ? '▶ Далі' : '⏸ Пауза'}</button>` : ''}<button class="btn go" type="button" id="ctlg">${b[1]}</button>`;
     el.querySelector('#ctlg').onclick = async (e) => { e.currentTarget.disabled = true; try { await Ctl().go(b[0] === 'start' && s.round ? 'fresh' : b[0]); } catch (e2) {} };
     if (canPause) el.querySelector('#ctlp').onclick = async () => { try { await Ctl().go('pause'); } catch (e2) {} };
     (document.querySelector('.phone') || $('app')).appendChild(el);
