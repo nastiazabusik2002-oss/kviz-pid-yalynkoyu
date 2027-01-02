@@ -543,6 +543,7 @@ input::placeholder{color:#5d6478}
 .norights span{color:#f1c9d2;font-size:15px}.norights .btn{justify-self:start}
 .ctl{flex-wrap:wrap}.ctlset{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:2px}
 .ctlset .seg button{padding:8px 12px;font-size:14px}
+.ctl.overpause{position:fixed!important;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px))!important;z-index:70!important;width:min(520px,calc(100% - 24px))}
 /* імена — повністю, з переносом замість обрізання */
 .brow .n,.pl .n,.pick button span:last-child,.token .n,.climber .n,.step .n,.me .nm{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:normal;line-height:1.2}
 .pl{width:110px}.pl .n{max-width:110px;font-size:13px;text-align:center}
@@ -8548,6 +8549,9 @@ setInterval(() => {
   let ov = document.querySelector('.pausev');
   if (paused && !ov) { ov = document.createElement('div'); ov.className = 'pausev' + (H ? ' host-pause' : ''); ov.innerHTML = '<div>⏸</div><b>Пауза</b><span>Ведучий зупинив гру — зараз продовжимо</span>'; document.body.appendChild(ov); }
   else if (!paused && ov) ov.remove();
+  // пульт співведучого має бути поверх завіси паузи, інакше «Продовжити» з телефона не натиснути
+  const cb = $('ctlbar'); if (cb) cb.classList.toggle('overpause', paused);
+  if (cb && paused && cb.parentNode !== document.body) document.body.appendChild(cb);
 }, 300);
 route();
 })();
