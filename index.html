@@ -539,6 +539,8 @@ input::placeholder{color:#5d6478}
 .mst{font-size:13px;font-weight:700;color:var(--muted,#9aa0ad);white-space:nowrap}
 .mrow.in{border-color:rgba(34,195,154,.55);background:rgba(34,195,154,.08)}.mst.in{color:#22c39a}
 .mrow.rd{border-color:rgba(227,189,107,.55)}.mst.rd{color:var(--gold)}
+.norights{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:50;width:min(560px,calc(100% - 32px));display:grid;gap:8px;padding:16px 18px;border-radius:16px;background:#2a1520;border:1px solid #ff5c7a;color:#fff;box-shadow:0 20px 60px -20px #000}
+.norights span{color:#f1c9d2;font-size:15px}.norights .btn{justify-self:start}
 /* імена — повністю, з переносом замість обрізання */
 .brow .n,.pl .n,.pick button span:last-child,.token .n,.climber .n,.step .n,.me .nm{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:normal;line-height:1.2}
 .pl{width:110px}.pl .n{max-width:110px;font-size:13px;text-align:center}
@@ -7328,7 +7330,8 @@ const Club = {
           <div class="pick" id="who">${I.members.map((m) => `<button type="button" data-m="${m.id}"><span class="a">${AVm(m)}</span><span>${esc(m.name)}</span></button>`).join('')}</div>
           <button class="btn go" id="newm">Я тут уперше</button>`}
           <div class="err" id="cerr"></div>
-          ${this.host ? `<div class="hostbox"><div class="eyebrow">🖥 Великий екран — цей пристрій</div><div class="row">${I.room ? `<button class="btn ghost" id="hback">Відкрити екран гри ${esc(I.room)}</button>` : ''}<button class="btn ${I.room ? 'ghost' : 'go'}" id="hnew">${I.room ? 'Нова гра' : 'Почати гру'}</button></div>
+          ${this.host ? `<div class="hostbox"><div class="eyebrow">🖥 Великий екран — цей пристрій</div><div class="row">${I.room && this.host.rroom === I.room ? `<button class="btn ghost" id="hback">Відкрити екран гри ${esc(I.room)}</button>` : ''}<button class="btn ${I.room ? 'ghost' : 'go'}" id="hnew">${I.room ? 'Нова гра' : 'Почати гру'}</button></div>
+            ${I.room && this.host.rroom !== I.room ? `<p class="foot" style="margin:0;text-align:left;color:var(--gold)">Гру ${esc(I.room)} запустили з іншого пристрою. Щоб великим екраном був цей — натисни «Нова гра».</p>` : ''}
             <p class="foot" style="margin:0;text-align:left">Екран гри відкривай на ноутбуці чи телевізорі. З телефона керуй кнопкою «🎮 Пульт ведучого».</p></div>`
             : `<button class="link" id="hlog">🖥 Зробити цей пристрій великим екраном (ноутбук)</button>`}
         </div>
@@ -7460,7 +7463,7 @@ const Club = {
   async newGame() {
     const b = $('hnew'); if (b) b.disabled = true;
     try { const rs = secret(), code = await rpc('ng_club_newgame', { p_token: this.tk, p_csecret: this.host.csecret, p_rsecret: rs });
-      this.host.rsecret = rs; ls.set('kviz_ch_' + this.tk, this.host); ls.set('kviz_host', { code, secret: rs, club: this.tk }); location.hash = 'host';
+      this.host.rsecret = rs; this.host.rroom = code; ls.set('kviz_ch_' + this.tk, this.host); ls.set('kviz_host', { code, secret: rs, club: this.tk }); location.hash = 'host';
     } catch (e) { if ($('cerr')) $('cerr').textContent = 'Не вдалося створити гру. Можливо, ведучим став інший пристрій — увійди як власник ще раз.'; if (b) b.disabled = false; }
   },
 };
@@ -7519,7 +7522,17 @@ const Host = {
     } catch (e) { /* мережа блимнула — наступне опитування */ }
   },
   now() { return Date.now() + (this.d ? this.d.offset : 0); },
-  async set(state, t, rd) { if (t != null) { state = { ...state }; delete state.pauseAt; } /* новий таймер знімає паузу */ this.busy = true; try { await rpc('ng_host_set', { p_code: this.h.code, p_secret: this.h.secret, p_state: state, p_timer: t ?? null, p_read: rd ?? null }); await this.pull(); } finally { this.busy = false; } },
+  async set(state, t, rd) { if (t != null) { state = { ...state }; delete state.pauseAt; } /* новий таймер знімає паузу */ this.busy = true;
+    try { await rpc('ng_host_set', { p_code: this.h.code, p_secret: this.h.secret, p_state: state, p_timer: t ?? null, p_read: rd ?? null }); await this.pull(); }
+    catch (e) { this.noRights(e); throw e; } finally { this.busy = false; } },
+  // сервер відхилив дію ведучого: цей пристрій не має ключа від цієї гри
+  noRights(e) {
+    if (!/\(400\)/.test(String(e && e.message)) || $('norights')) return;
+    const el = document.createElement('div'); el.id = 'norights'; el.className = 'norights';
+    el.innerHTML = `<b>Цей екран не може керувати грою ${esc(this.h.code)}</b><span>Гру запустили з іншого пристрою. ${this.h.club ? 'Відкрий сторінку компанії → «Нова гра» на цьому ноутбуці' : 'Створи нову гру на цьому пристрої'} — гравці зайдуть заново за тим самим посиланням.</span>${this.h.club ? `<button class="btn go" type="button">До компанії</button>` : ''}`;
+    const b = el.querySelector('button'); if (b) b.onclick = () => { location.hash = 'c-' + this.h.club; };
+    document.body.appendChild(el); setTimeout(() => el.remove(), 15000);
+  },
   // автоматично показати відповідь: таймер вийшов або всі відповіли
   async auto() {
     const s = this.d.state; if (s.pauseAt && ['q', 'vote', 'cards', 'bet'].includes(s.phase)) return; // на паузі нічого не перемикаємо
