@@ -541,6 +541,8 @@ input::placeholder{color:#5d6478}
 .mrow.rd{border-color:rgba(227,189,107,.55)}.mst.rd{color:var(--gold)}
 .norights{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:50;width:min(560px,calc(100% - 32px));display:grid;gap:8px;padding:16px 18px;border-radius:16px;background:#2a1520;border:1px solid #ff5c7a;color:#fff;box-shadow:0 20px 60px -20px #000}
 .norights span{color:#f1c9d2;font-size:15px}.norights .btn{justify-self:start}
+.ctl{flex-wrap:wrap}.ctlset{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.ctlset .seg button{padding:8px 12px;font-size:14px}
 /* імена — повністю, з переносом замість обрізання */
 .brow .n,.pl .n,.pick button span:last-child,.token .n,.climber .n,.step .n,.me .nm{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:normal;line-height:1.2}
 .pl{width:110px}.pl .n{max-width:110px;font-size:13px;text-align:center}
@@ -596,7 +598,9 @@ input::placeholder{color:#5d6478}
 // ── Сервер (Supabase): таблиці закриті, лише функції ng_* ──
 const SB_URL = 'https://segtmovilgkbnrwpkytm.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNlZ3Rtb3ZpbGdrYm5yd3BreXRtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5NDk2OTUsImV4cCI6MjEwOTUyNTY5NX0.JfawZCpISy8AoUyBK9bua2OrCkLzOy6pvFadNXvUj9Y';
 async function rpc(fn, args) {
-  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15000); // без цього завислий запит блокував кнопки ведучого
+  let r; try { r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: ac.signal }); }
+  catch (e) { throw new Error('Немає зв\'язку з сервером'); } finally { clearTimeout(tm); }
   if (!r.ok) throw new Error('Сервер не відповів (' + r.status + ')');
   const t = await r.text(); return t ? JSON.parse(t) : null;
 }
@@ -7527,7 +7531,8 @@ const Host = {
     catch (e) { this.noRights(e); throw e; } finally { this.busy = false; } },
   // сервер відхилив дію ведучого: цей пристрій не має ключа від цієї гри
   noRights(e) {
-    if (!/\(400\)/.test(String(e && e.message)) || $('norights')) return;
+    if ($('norights')) return;
+    if (!/\(400\)/.test(String(e && e.message))) { const t = document.createElement('div'); t.id = 'norights'; t.className = 'norights'; t.innerHTML = '<b>Не вийшло — немає зв\'язку з сервером</b><span>Перевір інтернет і натисни ще раз.</span>'; document.body.appendChild(t); setTimeout(() => t.remove(), 6000); return; }
     const el = document.createElement('div'); el.id = 'norights'; el.className = 'norights';
     el.innerHTML = `<b>Цей екран не може керувати грою ${esc(this.h.code)}</b><span>Гру запустили з іншого пристрою. ${this.h.club ? 'Відкрий сторінку компанії → «Нова гра» на цьому ноутбуці' : 'Створи нову гру на цьому пристрої'} — гравці зайдуть заново за тим самим посиланням.</span>${this.h.club ? `<button class="btn go" type="button">До компанії</button>` : ''}`;
     const b = el.querySelector('button'); if (b) b.onclick = () => { location.hash = 'c-' + this.h.club; };
@@ -7964,7 +7969,7 @@ const Host = {
       };
       $('quitb').onclick = () => this.go('quit');
       document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => this.go('mode', b.dataset.mode); });
-      document.querySelectorAll('[data-rounds]').forEach((b) => { b.onclick = () => this.go('rounds', +b.dataset.rounds); });
+      document.querySelectorAll('[data-rounds]').forEach((b) => { b.onclick = () => { if (this.busy) this.busy = false; document.querySelectorAll('[data-rounds]').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); this.go('rounds', +b.dataset.rounds).catch(() => { this.lobbySig = ''; this.lobby(false); }); }; });
       document.querySelectorAll('[data-nteams]').forEach((b) => { b.onclick = () => this.go('nteams', +b.dataset.nteams); });
       $('shufb').onclick = () => this.go('shuffle');
     }
@@ -8313,13 +8318,17 @@ const Player = {
     if (!me || !me.co) { if (old) old.remove(); return; }
     const last = s.tasks && s.idx + 1 >= (s.rounds || 5) * PER;
     const b = { lobby: ['start', 'Почати гру ▶'], rintro: ['play', 'Поїхали ▶'], q: ['reveal', 'Показати відповідь'], reveal: ['next', s.tasks && (s.idx + 1) % PER === 0 ? 'Підсумки раунду 📊' : 'Далі ▶'], rend: ['nextround', last ? 'До фіналу 🏆' : 'До голосування ▶'], vote: ['closevote', 'Завершити голосування'], cards: ['playc', 'До питання ▶'], bet: ['playb', 'До питання ▶'], end: ['again', 'Ще гра ▶'] }[s.phase];
-    if (!b) return; const sig = s.phase + ':' + s.idx + ':' + (s.vr ?? '') + ':' + (s.pauseAt || s.hold ? 'p' : '');
+    if (!b) return; const sig = s.phase + ':' + s.idx + ':' + (s.vr ?? '') + ':' + (s.pauseAt || s.hold ? 'p' : '') + ':' + (s.rounds || 5) + s.mode;
     if (old && old.dataset.sig === sig) return; if (old) old.remove();
     const paused = !!(s.pauseAt || (s.phase === 'reveal' && s.hold));
     const el = document.createElement('div'); el.className = 'ctl'; el.id = 'ctlbar'; el.dataset.sig = sig;
     const canPause = ['q', 'vote', 'cards', 'bet', 'reveal'].includes(s.phase);
-    el.innerHTML = `<b>🎮 Пульт ведучого</b>${canPause ? `<button class="btn ghost" type="button" id="ctlp">${paused ? '▶ Далі' : '⏸ Пауза'}</button>` : ''}<button class="btn go" type="button" id="ctlg">${b[1]}</button>`;
-    el.querySelector('#ctlg').onclick = async (e) => { e.currentTarget.disabled = true; try { await Ctl().go(b[0] === 'start' && s.round ? 'fresh' : b[0]); } catch (e2) {} };
+    const lob = s.phase === 'lobby' ? `<div class="ctlset"><div class="seg" role="group" aria-label="Кількість раундів">${[3, 4, 5, 6].map((n) => `<button type="button" data-cr="${n}" aria-pressed="${n === (s.rounds || 5)}">${n}</button>`).join('')}</div><span class="eyebrow">раундів</span>
+      <div class="seg" role="group" aria-label="Режим"><button type="button" data-cm="solo" aria-pressed="${s.mode !== 'teams'}">Сам за себе</button><button type="button" data-cm="teams" aria-pressed="${s.mode === 'teams'}">Команди</button></div></div>` : '';
+    el.innerHTML = lob + `<b>🎮 Пульт ведучого</b>${canPause ? `<button class="btn ghost" type="button" id="ctlp">${paused ? '▶ Далі' : '⏸ Пауза'}</button>` : ''}<button class="btn go" type="button" id="ctlg">${b[1]}</button>`;
+    el.querySelector('#ctlg').onclick = async (e) => { const g = e.currentTarget; g.disabled = true; try { await Ctl().go(b[0] === 'start' && s.round ? 'fresh' : b[0]); } catch (e2) {} setTimeout(() => { g.disabled = false; }, 1500); };
+    el.querySelectorAll('[data-cr]').forEach((x) => { x.onclick = async () => { el.querySelectorAll('[data-cr]').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); try { await Ctl().go('rounds', +x.dataset.cr); } catch (e2) {} }; });
+    el.querySelectorAll('[data-cm]').forEach((x) => { x.onclick = async () => { el.querySelectorAll('[data-cm]').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); try { await Ctl().go('mode', x.dataset.cm); } catch (e2) {} }; });
     if (canPause) el.querySelector('#ctlp').onclick = async () => { try { await Ctl().go('pause'); } catch (e2) {} };
     (document.querySelector('.phone') || $('app')).appendChild(el);
   },
