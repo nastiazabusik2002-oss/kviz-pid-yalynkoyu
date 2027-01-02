@@ -7520,11 +7520,12 @@ const Host = {
         this.pa = (a.find((x) => x.p === st.perf) || {}).a || null; if (this.pa && this.pa.s) this.strokes = this.pa.s;
         if (this.pa && this.pa.g) { this.gAt = this.gAt || {}; const gk2 = st.round + ':' + st.idx; if (!this.gAt[gk2]) this.gAt[gk2] = st.pauseAt || this.now(); } // коли вперше відмітили, хто вгадав
       } else if (st.phase === 'q') this.pa = null;
-      if (st.phase === 'vote') this.va = await rpc('ng_host_answers', { p_code: this.h.code, p_secret: this.h.secret, p_idx: st.vidx });
+      if (st.phase === 'vote') { try { this.va = await rpc('ng_host_answers', { p_code: this.h.code, p_secret: this.h.secret, p_idx: st.vidx }); } catch (e) { this.va = this.va || []; this.noRights(e); } } // екран малюємо навіть без голосів
       if (st.phase === 'bet') this.ba = await rpc('ng_host_answers', { p_code: this.h.code, p_secret: this.h.secret, p_idx: st.bidx });
       await this.auto(); this.render();
       this.reacts();
-    } catch (e) { /* мережа блимнула — наступне опитування */ }
+    } catch (e) { this.pullErr = (this.pullErr || 0) + 1; if (this.pullErr === 5) this.noRights(e); if (this.d && $('app') && /Відкриваю гру/.test($('app').textContent)) { try { this.render(); } catch (e2) { $('app').innerHTML = `<p class="lead">Помилка екрана: ${esc(e2.message)}</p>`; } } return; }
+    this.pullErr = 0;
   },
   now() { return Date.now() + (this.d ? this.d.offset : 0); },
   async set(state, t, rd) { if (t != null) { state = { ...state }; delete state.pauseAt; } /* новий таймер знімає паузу */ this.busy = true;
@@ -7533,7 +7534,7 @@ const Host = {
   // сервер відхилив дію ведучого: цей пристрій не має ключа від цієї гри
   noRights(e) {
     if ($('norights')) return;
-    if (!/\(400\)/.test(String(e && e.message))) { const t = document.createElement('div'); t.id = 'norights'; t.className = 'norights'; t.innerHTML = '<b>Не вийшло — немає зв\'язку з сервером</b><span>Перевір інтернет і натисни ще раз.</span>'; document.body.appendChild(t); setTimeout(() => t.remove(), 6000); return; }
+    if (!/\(400\)/.test(String(e && e.message))) { const t = document.createElement('div'); t.id = 'norights'; t.className = 'norights'; t.innerHTML = `<b>Не вийшло</b><span>Перевір інтернет і натисни ще раз.</span><small style="opacity:.7">${esc(String(e && e.message || e))}</small>`; document.body.appendChild(t); setTimeout(() => t.remove(), 6000); return; }
     const el = document.createElement('div'); el.id = 'norights'; el.className = 'norights';
     el.innerHTML = `<b>Цей екран не може керувати грою ${esc(this.h.code)}</b><span>Гру запустили з іншого пристрою. ${this.h.club ? 'Відкрий сторінку компанії → «Нова гра» на цьому ноутбуці' : 'Створи нову гру на цьому пристрої'} — гравці зайдуть заново за тим самим посиланням.</span>${this.h.club ? `<button class="btn go" type="button">До компанії</button>` : ''}`;
     const b = el.querySelector('button'); if (b) b.onclick = () => { location.hash = 'c-' + this.h.club; };
